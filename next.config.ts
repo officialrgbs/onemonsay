@@ -3,20 +3,10 @@ import type { NextConfig } from "next";
 const nextConfig: NextConfig = {
   /* config options here */
 
-  // Allow Firebase and other libraries to use eval
-  webpack: (config, { isServer }) => {
-    if (!isServer) {
-      config.resolve.fallback = {
-        ...config.resolve.fallback,
-        fs: false,
-        net: false,
-        tls: false,
-      };
-    }
-    return config;
-  },
+  // Enable Turbopack (Next.js 16 default)
+  turbopack: {},
 
-  // Configure headers to allow necessary scripts
+  // Configure headers to allow necessary scripts for Firebase
   async headers() {
     return [
       {
