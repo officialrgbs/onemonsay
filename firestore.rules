@@ -1,0 +1,61 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    
+    // Helper function to check if user is authenticated
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+    
+    // Helper function to check if user owns the document
+    function isOwner(userId) {
+      return isAuthenticated() && request.auth.uid == userId;
+    }
+    
+    // Helper function to check user role (with error handling)
+    function hasRole(role) {
+      return isAuthenticated() && 
+             exists(/databases/$(database)/documents/users/$(request.auth.uid)) &&
+             get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == role;
+    }
+    
+    // Users collection - stores user roles
+    match /users/{userId} {
+      // Users can read their own document
+      allow read: if isOwner(userId);
+      // Only the user can create/update their own document
+      allow create: if isOwner(userId);
+      allow update: if isOwner(userId);
+      // No deletes allowed
+      allow delete: if false;
+    }
+    
+    // Students collection - stores student profiles
+    match /students/{studentId} {
+      // Anyone authenticated can read student profiles (for QR scanning)
+      allow read: if isAuthenticated();
+      // Student owner can create/update their profile
+      // Allow creation if user owns the document (role check happens in app)
+      allow create: if isOwner(studentId);
+      allow update: if isOwner(studentId);
+      // No deletes allowed
+      allow delete: if false;
+    }
+    
+    // Attendance collection - stores attendance records
+    match /attendance/{recordId} {
+      // Anyone authenticated can read attendance
+      // (We'll filter in the app based on role)
+      allow read: if isAuthenticated();
+      
+      // Any authenticated user can create attendance records
+      // (We'll validate in the app that only teachers do this)
+      allow create: if isAuthenticated() && 
+                       request.resource.data.markedBy == request.auth.uid;
+      
+      // No updates or deletes allowed
+      allow update: if false;
+      allow delete: if false;
+    }
+  }
+}
