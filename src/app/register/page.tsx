@@ -18,6 +18,7 @@ export default function RegisterPage() {
         confirmPassword: '',
         role: '' as 'student' | 'teacher' | ''
     });
+
     const [loading, setLoading] = useState(false);
     const [error, setError] = useState('');
 
@@ -42,9 +43,11 @@ export default function RegisterPage() {
 
             // Redirect based on role
             if (formData.role === 'student') {
+                // Students need to complete their profile first
                 router.push('/student-setup');
             } else {
-                router.push('/teacher');
+                // Teachers also need to complete their profile
+                router.push('/teacher-setup');
             }
         } catch (err: any) {
             setError(err.message || 'Failed to create account');
@@ -52,6 +55,7 @@ export default function RegisterPage() {
             setLoading(false);
         }
     };
+
 
     const handleChange = (e: React.ChangeEvent<HTMLInputElement>) => {
         setFormData({
@@ -63,6 +67,7 @@ export default function RegisterPage() {
     const selectRole = (role: 'student' | 'teacher') => {
         setFormData({ ...formData, role });
     };
+
 
     return (
         <main className="page-layout">
@@ -136,7 +141,7 @@ export default function RegisterPage() {
 
                                 <div>
                                     <label className="input-label mb-2">Select Your Role</label>
-                                    <div className="login-grid">
+                                    <div className="login-grid" style={{ gridTemplateColumns: '1fr' }}>
                                         <Card
                                             className={`login-card teacher group ${formData.role === 'teacher' ? 'selected' : ''}`}
                                             onClick={() => selectRole('teacher')}
@@ -146,7 +151,7 @@ export default function RegisterPage() {
                                             </div>
                                             <div className="login-card-content">
                                                 <h3 className="login-card-title">Teacher</h3>
-                                                <p className="login-card-desc">Scan student QR codes</p>
+                                                <p className="login-card-desc">View student classes</p>
                                             </div>
                                         </Card>
 
@@ -162,6 +167,12 @@ export default function RegisterPage() {
                                                 <p className="login-card-desc">Generate your QR code</p>
                                             </div>
                                         </Card>
+                                    </div>
+
+                                    <div className="text-center" style={{ marginTop: '2rem' }}>
+                                        <Link href="/register/admin" className="text-sm text-muted hover:text-primary transition-colors">
+                                            Want to be an <span className="text-primary font-bold">admin</span>?
+                                        </Link>
                                     </div>
                                 </div>
 

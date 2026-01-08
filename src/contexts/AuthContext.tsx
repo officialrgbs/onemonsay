@@ -6,19 +6,24 @@ import {
     createUserWithEmailAndPassword,
     signInWithEmailAndPassword,
     signOut as firebaseSignOut,
-    onAuthStateChanged
+    deleteUser,
+    onAuthStateChanged,
+    sendPasswordResetEmail
 } from 'firebase/auth';
 import { auth } from '@/lib/firebase';
-import { getUserRole, createUserRole, UserRole } from '@/lib/firestore';
+import { getUserRole, createUserRole, UserRole, deleteStudentAccount, deleteTeacherAccount } from '@/lib/firestore';
 
 interface AuthContextType {
     user: User | null;
     userRole: UserRole | null;
     loading: boolean;
-    signUp: (email: string, password: string, role: 'student' | 'teacher') => Promise<void>;
+    signUp: (email: string, password: string, role: 'student' | 'teacher' | 'admin') => Promise<void>;
     signIn: (email: string, password: string) => Promise<void>;
     signOut: () => Promise<void>;
+    deleteAccount: (password?: string) => Promise<void>;
+    resetPassword: (email: string) => Promise<void>;
 }
+
 
 const AuthContext = createContext<AuthContextType>({
     user: null,
@@ -27,6 +32,8 @@ const AuthContext = createContext<AuthContextType>({
     signUp: async () => { },
     signIn: async () => { },
     signOut: async () => { },
+    deleteAccount: async () => { },
+    resetPassword: async () => { },
 });
 
 export const useAuth = () => useContext(AuthContext);
@@ -60,12 +67,13 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         return unsubscribe;
     }, []);
 
-    const signUp = async (email: string, password: string, role: 'student' | 'teacher') => {
+    const signUp = async (email: string, password: string, role: 'student' | 'teacher' | 'admin') => {
         const userCredential = await createUserWithEmailAndPassword(auth, email, password);
         await createUserRole(userCredential.user.uid, role, email);
         // Manually set the role after creation
         setUserRole({ role, email, createdAt: new Date() as any });
     };
+
 
     const signIn = async (email: string, password: string) => {
         await signInWithEmailAndPassword(auth, email, password);
@@ -76,6 +84,46 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         await firebaseSignOut(auth);
     };
 
+    const deleteAccount = async (password?: string) => {
+        if (!user || !userRole) {
+            throw new Error('No user logged in');
+        }
+
+        try {
+            // Re-authenticate if password is provided (recommended for security)
+            if (password && user.email) {
+                await signInWithEmailAndPassword(auth, user.email, password);
+            }
+
+            // Delete Firestore data first
+            if (userRole.role === 'student') {
+                await deleteStudentAccount(user.uid);
+            } else if (userRole.role === 'teacher') {
+                await deleteTeacherAccount(user.uid);
+            }
+
+            // Delete Firebase Auth account immediately after re-auth
+            await deleteUser(user);
+
+            // Clear local state
+            setUser(null);
+            setUserRole(null);
+        } catch (error: any) {
+            console.error('Error deleting account:', error);
+
+            // If it's a re-auth error, provide helpful message
+            if (error.code === 'auth/requires-recent-login') {
+                throw new Error('For security, please try again. Make sure you entered the correct password.');
+            }
+
+            throw error;
+        }
+    };
+
+    const resetPassword = async (email: string) => {
+        await sendPasswordResetEmail(auth, email);
+    };
+
     const value = {
         user,
         userRole,
@@ -83,6 +131,8 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         signUp,
         signIn,
         signOut,
+        deleteAccount,
+        resetPassword,
     };
 
     return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

@@ -7,9 +7,12 @@ import { Camera, X } from 'lucide-react';
 interface QRScannerProps {
     onScan: (data: string) => void;
     onClose: () => void;
+    persistent?: boolean;
+    frameColor?: 'default' | 'success';
+    embedded?: boolean;
 }
 
-export const QRScanner: React.FC<QRScannerProps> = ({ onScan, onClose }) => {
+export const QRScanner: React.FC<QRScannerProps> = ({ onScan, onClose, persistent = false, frameColor = 'default', embedded = false }) => {
     const scannerRef = useRef<Html5Qrcode | null>(null);
     const isStartingRef = useRef(false);
     const isMountedRef = useRef(true);
@@ -41,18 +44,22 @@ export const QRScanner: React.FC<QRScannerProps> = ({ onScan, onClose }) => {
                 { facingMode: "environment" },
                 {
                     fps: 10,
-                    qrbox: { width: 250, height: 250 }
+                    qrbox: { width: 250, height: 250 } // QR code scanning frame
                 },
                 (decodedText) => {
                     if (isMountedRef.current) {
                         onScan(decodedText);
-                        stopScanner();
+                        // Only stop scanner if not in persistent mode
+                        if (!persistent) {
+                            stopScanner();
+                        }
                     }
                 },
                 (errorMessage) => {
                     // Ignore continuous scanning errors
                 }
             );
+
         } catch (err) {
             if (isMountedRef.current) {
                 setError('Failed to start camera. Please check permissions.');
@@ -91,17 +98,19 @@ export const QRScanner: React.FC<QRScannerProps> = ({ onScan, onClose }) => {
     };
 
     return (
-        <div className="scanner-overlay">
+        <div className={embedded ? "scanner-embedded" : "scanner-overlay"}>
             <div className="scanner-container">
-                <div className="scanner-header">
-                    <h3 className="scanner-title">
-                        <Camera size={20} className="inline mr-2" />
-                        Scan Student QR Code
-                    </h3>
-                    <button onClick={handleClose} className="scanner-close">
-                        <X size={24} />
-                    </button>
-                </div>
+                {!embedded && (
+                    <div className="scanner-header">
+                        <h3 className="scanner-title">
+                            <Camera size={20} className="inline mr-2" />
+                            Scan Student QR Code
+                        </h3>
+                        <button onClick={handleClose} className="scanner-close">
+                            <X size={24} />
+                        </button>
+                    </div>
+                )}
 
                 <div className="scanner-content">
                     {error ? (
@@ -113,7 +122,10 @@ export const QRScanner: React.FC<QRScannerProps> = ({ onScan, onClose }) => {
                         </div>
                     ) : (
                         <>
-                            <div id="qr-reader" className="qr-reader"></div>
+                            <div
+                                id="qr-reader"
+                                className={`qr-reader ${frameColor === 'success' ? 'scan-success' : ''}`}
+                            ></div>
                             <p className="scanner-hint">
                                 Position the QR code within the frame
                             </p>
